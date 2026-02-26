@@ -1,0 +1,16 @@
+# backend/requirements.txt
+fastapi
+uvicorn[standard]
+python-dotenv
+twilio
+groq
+langchain
+langchain-community
+langchain-huggingface
+sentence-transformers
+faiss-cpu # Use faiss-gpu if you have a compatible GPU
+pydantic
+sendgrid>=6.11.0
+matplotlib
+pyngrok
+python-multipart
