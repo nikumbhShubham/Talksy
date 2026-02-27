@@ -909,7 +909,85 @@
         "user_input_length": 18,
         "response_length": 214
       }
+    },
+    {
+      "timestamp": "2026-02-27T21:41:03.406111",
+      "call_sid": "CA86c772df23dbcc8a2fbb2ede950bec5e",
+      "turn_id": 1,
+      "stt_latency_ms": 16273.39792251587,
+      "processing_latency_ms": 1276.3283252716064,
+      "tts_latency_ms": 17119.999999999996,
+      "end_to_end_latency_ms": 1276.3283252716064,
+      "metadata": {
+        "user_input_length": 18,
+        "response_length": 214
+      }
+    },
+    {
+      "timestamp": "2026-02-27T21:41:28.418199",
+      "call_sid": "CA86c772df23dbcc8a2fbb2ede950bec5e",
+      "turn_id": 2,
+      "stt_latency_ms": 24445.554733276367,
+      "processing_latency_ms": 566.533088684082,
+      "tts_latency_ms": 21119.999999999996,
+      "end_to_end_latency_ms": 566.533088684082,
+      "metadata": {
+        "user_input_length": 105,
+        "response_length": 264
+      }
+    },
+    {
+      "timestamp": "2026-02-27T21:41:58.632194",
+      "call_sid": "CA86c772df23dbcc8a2fbb2ede950bec5e",
+      "turn_id": 3,
+      "stt_latency_ms": 29385.21432876587,
+      "processing_latency_ms": 824.6166706085205,
+      "tts_latency_ms": 53679.99999999999,
+      "end_to_end_latency_ms": 824.6166706085205,
+      "metadata": {
+        "user_input_length": 70,
+        "response_length": 671
+      }
+    },
+    {
+      "timestamp": "2026-02-27T21:42:58.837997",
+      "call_sid": "CA86c772df23dbcc8a2fbb2ede950bec5e",
+      "turn_id": 4,
+      "stt_latency_ms": 59539.58821296692,
+      "processing_latency_ms": 663.6297702789307,
+      "tts_latency_ms": 5600.0,
+      "end_to_end_latency_ms": 663.6297702789307,
+      "metadata": {
+        "user_input_length": 70,
+        "response_length": 70
+      }
+    },
+    {
+      "timestamp": "2026-02-27T21:43:08.571912",
+      "call_sid": "CA86c772df23dbcc8a2fbb2ede950bec5e",
+      "turn_id": 5,
+      "stt_latency_ms": 8256.10637664795,
+      "processing_latency_ms": 1474.1835594177246,
+      "tts_latency_ms": 14400.0,
+      "end_to_end_latency_ms": 1474.1835594177246,
+      "metadata": {
+        "user_input_length": 17,
+        "response_length": 180
+      }
+    },
+    {
+      "timestamp": "2026-02-27T21:43:35.070831",
+      "call_sid": "CA86c772df23dbcc8a2fbb2ede950bec5e",
+      "turn_id": 6,
+      "stt_latency_ms": 25896.23713493347,
+      "processing_latency_ms": 596.665620803833,
+      "tts_latency_ms": 10480.0,
+      "end_to_end_latency_ms": 596.665620803833,
+      "metadata": {
+        "user_input_length": 79,
+        "response_length": 131
+      }
     }
   ],
-  "last_updated": "2026-02-26T23:12:22.561118"
+  "last_updated": "2026-02-27T21:43:35.070831"
 }

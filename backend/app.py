@@ -17,6 +17,7 @@ from agent import Agent
 from latency_tracker import get_tracker
 from batch_caller import BatchCaller
 from knowledge_base import KnowledgeBase
+from call_logger import log_call_start, log_call_end, log_tool_used, get_call_history, get_call_stats
 
 # --- Initialization ---
 app = FastAPI()
@@ -76,9 +77,13 @@ async def voice(request: Request):
         print(f"New call received: {call_sid}. Creating new agent.")
         # Use the runtime-configurable system prompt and shared KB
         conversations[call_sid] = {
-            'agent': Agent(system_prompt=runtime_config["system_prompt"], knowledge_base=kb),
+            'agent': Agent(system_prompt=runtime_config["system_prompt"], knowledge_base=kb, call_sid=call_sid),
             'turn_count': 0,
         }
+        # Log the call start (direction determined by who initiated)
+        to_number = form_data.get('To') or form_data.get('Called') or ''
+        direction = 'inbound' if form_data.get('Direction', '') == 'inbound' else 'outbound'
+        log_call_start(call_sid, direction=direction, to_number=to_number)
         # Use configurable greeting
         twiml_response.say(
             runtime_config["greeting_message"],
@@ -156,6 +161,8 @@ async def voice(request: Request):
     call_status = form_data.get('CallStatus')
     if call_status in ['completed', 'failed', 'no-answer', 'canceled']:
         print(f"Call {call_sid} has ended with status: {call_status}. Cleaning up.")
+        # Log call end with duration
+        log_call_end(call_sid)
         if call_sid in conversations:
             del conversations[call_sid]
         if call_sid in call_timing:
@@ -199,19 +206,58 @@ async def make_call(request: Request):
         # Use ngrok public URL if available, otherwise fall back to request URL
         if ngrok_public_url:
             voice_webhook_url = f"{ngrok_public_url}/voice"
+            status_callback_url = f"{ngrok_public_url}/call_status"
         else:
             voice_webhook_url = str(request.url_for('voice'))
+            status_callback_url = str(request.url_for('call_status_webhook'))
 
         call = twilio_client.calls.create(
             to=to_number,
             from_=TWILIO_PHONE_NUMBER,
-            url=voice_webhook_url
+            url=voice_webhook_url,
+            status_callback=status_callback_url,
+            status_callback_event=['completed', 'busy', 'no-answer', 'canceled', 'failed'],
         )
         print(f"Call initiated: {call.sid}")
-        return {"message": f"Call initiated to {to_number}. Call SID: {call.sid}"}
+        # Log outbound call
+        log_call_start(call.sid, direction='outbound', to_number=to_number)
+        return {"message": f"Call initiated to {to_number}. Call SID: {call.sid}", "call_sid": call.sid, "status": "initiated"}
     except Exception as e:
         print(f"Error initiating call: {e}")
         return JSONResponse(content={"error": f"Error initiating call: {e}"}, status_code=500)
+
+
+# --- Call Status Webhook (Twilio calls this when a call ends) ---
+@app.post("/call_status", response_class=PlainTextResponse, name="call_status_webhook")
+async def call_status_webhook(request: Request):
+    """
+    Twilio status callback — fires when a call transitions to a terminal state.
+    This catches rejected, busy, no-answer, and failed calls that never reach /voice.
+    """
+    form_data = await request.form()
+    call_sid = form_data.get('CallSid', '')
+    call_status = form_data.get('CallStatus', '')
+    duration = form_data.get('CallDuration')
+
+    print(f"STATUS CALLBACK: {call_sid} → {call_status} (duration: {duration}s)")
+
+    # Map Twilio statuses to our outcomes
+    if call_status in ('completed',):
+        log_call_end(call_sid, duration_seconds=int(duration) if duration else None)
+    elif call_status in ('busy', 'no-answer', 'canceled', 'failed'):
+        # These calls never connected — mark them with the right outcome
+        from call_logger import _read_logs, _write_logs, _find_log, _lock
+        with _lock:
+            logs = _read_logs()
+            log = _find_log(call_sid, logs)
+            if log and log["outcome"] == "in-progress":
+                log["outcome"] = call_status  # busy, no-answer, canceled, failed
+                log["ended_at"] = __import__('datetime').datetime.now().isoformat()
+                log["duration_seconds"] = int(duration) if duration else 0
+                _write_logs(logs)
+                print(f"LOGGED: Call {call_sid} ended with status '{call_status}'")
+
+    return ""
 
 
 # --- Batch Calling Endpoints ---
@@ -233,11 +279,13 @@ async def start_batch_call(request: Request, file: UploadFile = File(None)):
         voice_webhook_url = str(request.url_for('voice'))
 
     # Initialize batch caller if needed
+    status_cb = f"{ngrok_public_url}/call_status" if ngrok_public_url else str(request.url_for('call_status_webhook'))
     if batch_caller is None:
-        batch_caller = BatchCaller(twilio_client, TWILIO_PHONE_NUMBER, voice_webhook_url)
+        batch_caller = BatchCaller(twilio_client, TWILIO_PHONE_NUMBER, voice_webhook_url, status_callback_url=status_cb)
     else:
-        # Update webhook URL in case it changed
+        # Update URLs in case they changed
         batch_caller.voice_webhook_url = voice_webhook_url
+        batch_caller.status_callback_url = status_cb
 
     try:
         csv_content = None
@@ -282,6 +330,19 @@ async def get_batch_status(batch_id: str):
     if status is None:
         return JSONResponse(content={"error": f"Batch '{batch_id}' not found"}, status_code=404)
     return status
+
+
+# --- Call History & Stats Endpoints ---
+@app.get("/calls/history")
+async def call_history(limit: int = 50, outcome: str = "all", search: str = ""):
+    """Return call history with optional filters."""
+    return get_call_history(limit=limit, outcome_filter=outcome, search=search or None)
+
+
+@app.get("/calls/stats")
+async def call_stats():
+    """Return aggregated call statistics for the dashboard."""
+    return get_call_stats()
 
 
 # --- Runtime Configuration Endpoints ---

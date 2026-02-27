@@ -12,15 +12,17 @@ import threading
 from typing import Dict, List, Optional
 from datetime import datetime
 from twilio.rest import Client as TwilioClient
+from call_logger import log_call_start
 
 
 class BatchCaller:
     """Manages batch outbound calls from a CSV contact list."""
 
-    def __init__(self, twilio_client: TwilioClient, from_number: str, voice_webhook_url: str):
+    def __init__(self, twilio_client: TwilioClient, from_number: str, voice_webhook_url: str, status_callback_url: str = None):
         self.twilio_client = twilio_client
         self.from_number = from_number
         self.voice_webhook_url = voice_webhook_url
+        self.status_callback_url = status_callback_url
         # In-memory store for all batch jobs.  Key: batch_id
         self.batches: Dict[str, dict] = {}
 
@@ -149,13 +151,19 @@ class BatchCaller:
             }
 
             try:
-                call = self.twilio_client.calls.create(
+                call_kwargs = dict(
                     to=phone,
                     from_=self.from_number,
                     url=self.voice_webhook_url,
                 )
+                if self.status_callback_url:
+                    call_kwargs["status_callback"] = self.status_callback_url
+                    call_kwargs["status_callback_event"] = ['completed', 'busy', 'no-answer', 'canceled', 'failed']
+                call = self.twilio_client.calls.create(**call_kwargs)
                 result["status"] = "initiated"
                 result["call_sid"] = call.sid
+                # Log to persistent call history
+                log_call_start(call.sid, direction='outbound', to_number=phone, contact_name=name)
                 print(f"BATCH [{batch_id}] Call {i+1}/{len(contacts)}: {phone} → SID {call.sid}")
             except Exception as e:
                 result["status"] = "failed"

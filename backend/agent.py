@@ -7,12 +7,13 @@ from typing import List, Dict
 from config import GROQ_API_KEY, LLM_MODEL, LLM_TEMPERATURE, SYSTEM_PROMPT, DEFAULT_BROCHURE_EMAIL
 from knowledge_base import KnowledgeBase
 from tools import tools_manifest, available_tools
+from call_logger import log_tool_used
 
 # Initialize Groq client (OpenAI-compatible)
 groq_client = OpenAI(api_key=GROQ_API_KEY, base_url="https://api.groq.com/openai/v1")
 
 class Agent:
-    def __init__(self, system_prompt: str = SYSTEM_PROMPT, knowledge_base: KnowledgeBase = None):
+    def __init__(self, system_prompt: str = SYSTEM_PROMPT, knowledge_base: KnowledgeBase = None, call_sid: str = None):
         self.system_prompt = system_prompt + """
 
 TOOL CALLING RULES (VERY IMPORTANT — FOLLOW STRICTLY):
@@ -34,6 +35,8 @@ KNOWLEDGE BASE USAGE:
         self.kb = knowledge_base if knowledge_base is not None else KnowledgeBase()
         # Track which tools have been successfully called to prevent duplicates
         self.tools_called: set = set()
+        # Store call_sid for logging
+        self.call_sid = call_sid
 
     def _add_to_history(self, role: str, content: str):
         self.conversation_history.append({"role": role, "content": content})
@@ -164,6 +167,10 @@ KNOWLEDGE BASE USAGE:
 
                 function_response = function_to_call(**function_args)
                 self.tools_called.add(function_name)  # Mark as called to prevent duplicates
+                # Log tool usage to persistent call history
+                if self.call_sid:
+                    log_tool_used(self.call_sid, function_name)
+                    print(f"LOGGED: Tool '{function_name}' used in call {self.call_sid}")
                 
                 # Add tool call result to history
                 self.conversation_history.append({

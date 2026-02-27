@@ -105,3 +105,55 @@ export async function uploadKnowledgeBase(file: File): Promise<{ status: string;
   }
   return res.json();
 }
+
+// --- Call History & Stats ---
+
+export interface CallLog {
+  call_sid: string;
+  direction: string;
+  to_number: string;
+  contact_name: string;
+  started_at: string;
+  ended_at: string | null;
+  duration_seconds: number | null;
+  outcome: string;
+  tools_used: string[];
+  consultation_booked: boolean;
+  brochure_sent: boolean;
+}
+
+export interface CallStats {
+  total_calls: number;
+  avg_duration_seconds: number;
+  avg_duration_display: string;
+  booking_rate: number;
+  bookings_count: number;
+  completed_calls: number;
+  daily_calls: Array<{ date: string; calls: number }>;
+  recent_activity: Array<{
+    contact: string;
+    phone: string;
+    outcome: string;
+    time_ago: string;
+  }>;
+}
+
+export async function getCallHistory(params?: {
+  limit?: number;
+  outcome?: string;
+  search?: string;
+}): Promise<CallLog[]> {
+  const query = new URLSearchParams();
+  if (params?.limit) query.set('limit', String(params.limit));
+  if (params?.outcome) query.set('outcome', params.outcome);
+  if (params?.search) query.set('search', params.search);
+  const res = await fetch(`${API_BASE}/calls/history?${query.toString()}`);
+  if (!res.ok) throw new Error(`Failed to fetch call history: ${res.status}`);
+  return res.json();
+}
+
+export async function getCallStats(): Promise<CallStats> {
+  const res = await fetch(`${API_BASE}/calls/stats`);
+  if (!res.ok) throw new Error(`Failed to fetch call stats: ${res.status}`);
+  return res.json();
+}

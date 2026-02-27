@@ -10,3 +10,7 @@ node_modules/
 .DS_Store
 .env
 node_moduless
+
+# Backend generated files (machine-specific)
+backend/vector_store/
+backend/call_history.json
